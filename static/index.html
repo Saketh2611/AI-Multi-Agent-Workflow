@@ -1,659 +1,919 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Multi-Agent Workflow Dashboard</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0e14">
+  <title>Multi-Agent Workflow</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            'neon-blue':   '#00D4FF',
-            'neon-purple': '#8B5CF6',
-            'neon-green':  '#00FF88',
-            'neon-red':    '#FF4466',
-            'dark-bg':     '#080812',
-            'dark-card':   '#0F0F1E',
-            'dark-sidebar':'#0A0A18',
-            'dark-border': '#1E1E38',
-          },
-          fontFamily: {
-            mono: ['JetBrains Mono', 'monospace'],
-            display: ['Syne', 'sans-serif'],
-          }
-        }
-      }
-    }
-  </script>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0e14;
+      --panel: #111620;
+      --panel-raised: #151c28;
+      --border: #242d3b;
+      --muted: #8590a2;
+      --text: #edf2f8;
+      --accent: #8bd8c1;
+      --accent-strong: #b0f2d8;
+      --purple: #b6a0ff;
+      --red: #ff8c91;
+      --yellow: #f2cb7c;
+      --mono: "DM Mono", Consolas, monospace;
+      --sans: "Manrope", "Segoe UI", sans-serif;
+    }
+
     * { box-sizing: border-box; }
-    body { font-family: 'Syne', sans-serif; background: #080812; }
+    [hidden] { display: none !important; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 50% -20%, rgba(89, 144, 133, .12), transparent 45%),
+        var(--bg);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-within {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+    ::selection { color: var(--bg); background: var(--accent); }
 
-    /* Grid scanlines effect on bg */
-    body::before {
-      content: '';
-      position: fixed; inset: 0; z-index: 0; pointer-events: none;
-      background-image: 
-        linear-gradient(rgba(0,212,255,0.015) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0,212,255,0.015) 1px, transparent 1px);
-      background-size: 40px 40px;
+    .topbar {
+      position: sticky;
+      z-index: 5;
+      top: 0;
+      display: flex;
+      min-height: 70px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 0 max(24px, calc((100vw - 1200px) / 2));
+      border-bottom: 1px solid rgba(36, 45, 59, .85);
+      background: rgba(11, 14, 20, .88);
+      backdrop-filter: blur(16px);
     }
+    .brand, .brand-mark, .topbar-right, .view-tabs, .connection, .panel-heading,
+    .panel-tools, .composer-actions, .file-label, .button, .stage, .agent-card,
+    .agent-name, .report-meta, .metric-row, .activity-heading, .activity-meta {
+      display: flex;
+      align-items: center;
+    }
+    .brand { gap: 11px; min-width: 0; }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      justify-content: center;
+      border: 1px solid rgba(139, 216, 193, .35);
+      border-radius: 11px;
+      color: var(--accent-strong);
+      background: linear-gradient(145deg, rgba(139, 216, 193, .18), rgba(182, 160, 255, .1));
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: -.05em;
+    }
+    .brand-title { font-size: 14px; font-weight: 800; letter-spacing: -.025em; }
+    .brand-caption { margin-top: 2px; color: var(--muted); font-size: 10px; }
+    .topbar-right { gap: 20px; }
+    .view-tabs {
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(17, 22, 32, .8);
+    }
+    .tab {
+      display: inline-flex;
+      min-height: 34px;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 7px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 700;
+      transition: color .18s, background .18s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab[aria-selected="true"] { color: var(--text); background: #252e3b; }
+    .tab-count {
+      min-width: 18px;
+      padding: 1px 5px;
+      border-radius: 9px;
+      color: var(--accent-strong);
+      background: rgba(139, 216, 193, .12);
+      font: 10px var(--mono);
+      text-align: center;
+    }
+    .connection {
+      gap: 8px;
+      color: var(--muted);
+      font: 10px var(--mono);
+      white-space: nowrap;
+    }
+    .connection-dot, .status-dot {
+      width: 7px;
+      height: 7px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #667083;
+    }
+    .connection-dot.connected { background: var(--accent); box-shadow: 0 0 12px rgba(139, 216, 193, .55); }
+    .connection-dot.disconnected { background: var(--red); }
 
-    /* Scrollbar */
-    ::-webkit-scrollbar { width: 4px; }
-    ::-webkit-scrollbar-track { background: #080812; }
-    ::-webkit-scrollbar-thumb { background: #1E1E38; border-radius: 2px; }
-    ::-webkit-scrollbar-thumb:hover { background: #00D4FF44; }
-
-    /* Animations */
-    @keyframes slideInLeft {
-      from { opacity: 0; transform: translateX(-12px); }
-      to   { opacity: 1; transform: translateX(0); }
+    .page {
+      width: min(1120px, calc(100% - 48px));
+      margin: 0 auto;
+      padding: 42px 0 60px;
     }
-    @keyframes pulseGlow {
-      0%,100% { box-shadow: 0 0 8px rgba(0,212,255,0.6); }
-      50%      { box-shadow: 0 0 20px rgba(0,212,255,0.9), 0 0 40px rgba(0,212,255,0.3); }
+    .page-heading { margin-bottom: 22px; }
+    .eyebrow {
+      margin: 0 0 9px;
+      color: var(--accent);
+      font: 10px var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
     }
-    @keyframes terminalBlink {
-      0%,100% { opacity: 1; } 50% { opacity: 0; }
-    }
-    @keyframes fadeInUp {
-      from { opacity: 0; transform: translateY(8px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes executionReveal {
-      from { max-height: 0; opacity: 0; }
-      to   { max-height: 400px; opacity: 1; }
-    }
-
-    .message-slide-in  { animation: slideInLeft 0.35s ease-out; }
-    .progress-glow     { animation: pulseGlow 1.8s infinite; }
-    .fade-in-up        { animation: fadeInUp 0.4s ease-out; }
-
-    .agent-active {
-      border-color: #00D4FF !important;
-      box-shadow: 0 0 0 1px #00D4FF22, inset 0 0 20px #00D4FF08;
-    }
-    .agent-done {
-      border-color: #00FF8866 !important;
-    }
-
-    /* Terminal */
-    .terminal-wrap {
-      background: #04040C;
-      border: 1px solid #1E1E38;
-      border-radius: 8px;
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 7px; font-size: clamp(24px, 4vw, 34px); letter-spacing: -.055em; line-height: 1.2; }
+    .page-description { max-width: 620px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .panel {
       overflow: hidden;
-      animation: executionReveal 0.4s ease-out;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: linear-gradient(150deg, rgba(21, 28, 40, .88), rgba(17, 22, 32, .96));
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .12);
     }
-    .terminal-body {
-      font-family: 'JetBrains Mono', monospace;
+    .composer { padding: 17px; }
+    .composer-label, .panel-title {
+      color: #d8e0eb;
       font-size: 12px;
-      line-height: 1.7;
-      padding: 14px 16px;
+      font-weight: 800;
+      letter-spacing: -.01em;
+    }
+    .composer-label { display: block; margin-bottom: 10px; }
+    .task-input {
+      display: block;
+      width: 100%;
       min-height: 80px;
-      max-height: 200px;
-      overflow-y: auto;
+      resize: vertical;
+      padding: 13px 14px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
+      background: #0c1119;
+      font-size: 13px;
+      line-height: 1.65;
+      transition: border-color .18s, box-shadow .18s;
+    }
+    .task-input::placeholder { color: #667083; }
+    .task-input:focus { border-color: rgba(139, 216, 193, .65); outline: none; box-shadow: 0 0 0 3px rgba(139, 216, 193, .08); }
+    .composer-actions { justify-content: space-between; gap: 12px; margin-top: 12px; }
+    .composer-hint { color: #778295; font: 10px var(--mono); }
+    .action-group { display: flex; align-items: center; gap: 9px; }
+    .file-label, .button {
+      min-height: 38px;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 13px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 800;
+      transition: transform .15s, background .15s, border-color .15s, opacity .15s;
+    }
+    .file-label { color: #c0c9d6; background: #151b26; }
+    .file-label:hover { border-color: #4c5a6b; background: #1a2330; }
+    .file-label svg { width: 15px; height: 15px; }
+    .file-label input { display: none; }
+    .button-primary {
+      border-color: rgba(139, 216, 193, .55);
+      color: #0c1715;
+      background: linear-gradient(120deg, var(--accent-strong), var(--accent));
+      box-shadow: 0 4px 18px rgba(139, 216, 193, .11);
+    }
+    .button-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 7px 22px rgba(139, 216, 193, .18); }
+    .button:disabled { color: #697487; border-color: var(--border); background: #171d27; box-shadow: none; cursor: not-allowed; }
+
+    .workflow-panel { margin-top: 14px; padding: 17px 18px 15px; }
+    .panel-heading { justify-content: space-between; gap: 12px; }
+    .panel-title { margin: 0; }
+    .workflow-caption { color: var(--muted); font: 10px var(--mono); }
+    .stages {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      margin-top: 19px;
+    }
+    .stage-track, .stage-progress {
+      position: absolute;
+      top: 13px;
+      left: 8%;
+      height: 1px;
+      width: 84%;
+      background: #2a3442;
+    }
+    .stage-progress {
+      left: 8%;
+      width: 0;
+      background: linear-gradient(90deg, var(--accent), var(--purple));
+      transition: width .4s ease;
+    }
+    .stage { position: relative; z-index: 1; flex-direction: column; gap: 7px; color: #778295; }
+    .stage-marker {
+      display: grid;
+      width: 27px;
+      height: 27px;
+      place-items: center;
+      border: 1px solid #344052;
+      border-radius: 50%;
+      color: #7e899b;
+      background: #141a24;
+      font: 10px var(--mono);
+      transition: .2s;
+    }
+    .stage-label { font-size: 10px; font-weight: 700; }
+    .stage[data-state="active"] { color: var(--accent-strong); }
+    .stage[data-state="active"] .stage-marker {
+      border-color: var(--accent);
+      color: var(--accent-strong);
+      background: #1a302e;
+      box-shadow: 0 0 0 4px rgba(139, 216, 193, .07);
+    }
+    .stage[data-state="done"] { color: var(--accent); }
+    .stage[data-state="done"] .stage-marker { border-color: rgba(139, 216, 193, .5); color: var(--accent); background: #162520; }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.42fr) minmax(280px, .88fr);
+      gap: 14px;
+      margin-top: 14px;
+      align-items: stretch;
+    }
+    .code-panel, .report-panel { min-width: 0; }
+    .panel-heading-bar {
+      min-height: 52px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .file-chip {
+      margin-left: 10px;
+      padding: 4px 7px;
+      border: 1px solid #293443;
+      border-radius: 5px;
+      color: #94a0b2;
+      background: #121924;
+      font: 9px var(--mono);
+    }
+    .attempt {
+      padding: 4px 8px;
+      border-radius: 6px;
+      color: var(--purple);
+      background: rgba(182, 160, 255, .1);
+      font: 9px var(--mono);
+    }
+    .code-body, .report-body {
+      min-height: 250px;
+      max-height: 390px;
+      overflow: auto;
+      padding: 16px;
+      color: #c5d2e2;
+      font: 11px/1.75 var(--mono);
+      tab-size: 4;
       white-space: pre-wrap;
-      word-break: break-word;
+      overflow-wrap: anywhere;
     }
-    .terminal-success { color: #00FF88; }
-    .terminal-error   { color: #FF4466; }
-    .terminal-label   { color: #666; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+    .placeholder { color: #697487; font-style: italic; }
+    .report-panel { display: flex; flex-direction: column; }
+    .report-meta { gap: 7px; color: var(--muted); font: 9px var(--mono); }
+    .report-dot { width: 6px; height: 6px; border-radius: 50%; background: #778295; }
+    .report-dot.ready { background: var(--accent); }
+    .report-body { min-height: 175px; max-height: 285px; flex: 1; color: #b8c4d2; font-size: 10px; }
+    .report-footer { padding: 0 14px 14px; }
+    .report-footer .button { width: 100%; }
 
-    /* Code block */
-    .code-block {
-      font-family: 'JetBrains Mono', monospace;
-      background: #04040C;
-      font-size: 12px;
-      line-height: 1.7;
+    .terminal-panel { margin-top: 14px; }
+    .terminal-status { color: var(--muted); font: 9px var(--mono); }
+    .terminal-status.success { color: var(--accent); }
+    .terminal-status.failed { color: var(--red); }
+    .terminal-body {
+      min-height: 64px;
+      max-height: 175px;
+      overflow: auto;
+      padding: 14px 16px;
+      color: #b8c4d2;
+      font: 11px/1.7 var(--mono);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
+    .terminal-body.success { color: var(--accent-strong); }
+    .terminal-body.failed { color: #ffb2b5; }
 
-    /* Attempt badge */
-    .attempt-badge {
-      font-family: 'JetBrains Mono', monospace;
+    .agents-panel { margin-top: 14px; padding: 16px; }
+    .agents-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin-top: 13px; }
+    .agent-card {
+      min-width: 0;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: rgba(12, 17, 25, .6);
+      transition: border-color .2s, background .2s;
+    }
+    .agent-name { min-width: 0; gap: 8px; }
+    .agent-name span:last-child { overflow: hidden; color: #c6d0de; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .agent-state { color: #778295; font: 9px var(--mono); white-space: nowrap; }
+    .agent-card[data-state="active"] { border-color: rgba(139, 216, 193, .55); background: rgba(139, 216, 193, .055); }
+    .agent-card[data-state="active"] .status-dot { background: var(--yellow); box-shadow: 0 0 9px rgba(242, 203, 124, .4); }
+    .agent-card[data-state="active"] .agent-state { color: var(--yellow); }
+    .agent-card[data-state="done"] .status-dot { background: var(--accent); }
+    .agent-card[data-state="done"] .agent-state { color: var(--accent); }
+    .agent-card[data-state="failed"] .status-dot { background: var(--red); }
+    .agent-card[data-state="failed"] .agent-state { color: var(--red); }
+
+    .activity-page { min-height: calc(100vh - 70px); }
+    .activity-panel { min-height: 430px; }
+    .activity-heading { min-height: 58px; justify-content: space-between; gap: 12px; padding: 0 17px; border-bottom: 1px solid var(--border); }
+    .live-label { display: inline-flex; align-items: center; gap: 7px; color: var(--accent); font: 9px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .live-label .status-dot { background: var(--accent); box-shadow: 0 0 8px rgba(139, 216, 193, .4); }
+    .activity-log { display: flex; max-height: calc(100vh - 280px); min-height: 360px; flex-direction: column; gap: 10px; overflow: auto; padding: 16px; }
+    .activity-empty { display: grid; flex: 1; min-height: 300px; place-content: center; color: var(--muted); text-align: center; }
+    .activity-empty strong { margin-bottom: 6px; color: #c5cfdd; font-size: 13px; }
+    .activity-empty span { font-size: 11px; }
+    .activity-item {
+      padding: 13px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(12, 17, 25, .72);
+      animation: appear .22s ease-out;
+    }
+    @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .activity-item .activity-heading { min-height: 0; padding: 0; border: 0; justify-content: flex-start; }
+    .activity-avatar {
+      display: grid;
+      width: 25px;
+      height: 25px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 7px;
+      color: #0d1117;
+      background: #92a0b4;
       font-size: 10px;
-      padding: 2px 7px;
-      border-radius: 3px;
-      background: #1E1E38;
-      color: #8B5CF6;
-      border: 1px solid #8B5CF622;
+      font-weight: 800;
     }
+    .activity-agent { color: #d5deea; font-size: 11px; font-weight: 800; }
+    .activity-time { margin-left: auto; color: #778295; font: 9px var(--mono); }
+    .activity-revision { color: var(--purple); font: 9px var(--mono); }
+    .activity-message { margin: 10px 0 0 33px; color: #aeb9c8; font: 11px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .activity-item[data-agent="Planner"] .activity-avatar { background: #f2cb7c; }
+    .activity-item[data-agent="Researcher"] .activity-avatar { background: #85baf3; }
+    .activity-item[data-agent="Coder"] .activity-avatar { background: #b6a0ff; }
+    .activity-item[data-agent="Executor"] .activity-avatar { background: #f2a56f; }
+    .activity-item[data-agent="Reporter"] .activity-avatar { background: #8bd8c1; }
+    .activity-item[data-agent="User"] .activity-avatar { background: #b5e8a1; }
+    .activity-item[data-agent="System"] .activity-avatar { color: #edf2f8; background: #596579; }
 
-    /* Progress line */
-    #progressLine {
-      transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    @media (max-width: 900px) {
+      .page { padding-top: 32px; }
+      .workspace-grid { grid-template-columns: minmax(0, 1.2fr) minmax(245px, .8fr); }
+      .agents-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .agent-card { min-height: 48px; }
+    }
+    @media (max-width: 680px) {
+      .topbar { min-height: 62px; gap: 10px; padding: 0 16px; }
+      .brand-caption { display: none; }
+      .brand-title { font-size: 12px; }
+      .brand-mark { width: 31px; height: 31px; }
+      .topbar-right { gap: 9px; }
+      .connection { gap: 6px; font-size: 0; }
+      .connection-dot { width: 8px; height: 8px; }
+      .view-tabs { padding: 3px; }
+      .tab { min-height: 32px; gap: 6px; padding: 0 9px; font-size: 10px; }
+      .page { width: min(100% - 28px, 540px); padding: 27px 0 40px; }
+      .page-heading { margin-bottom: 17px; }
+      .page-description { font-size: 12px; }
+      .composer { padding: 13px; }
+      .task-input { min-height: 92px; font-size: 12px; }
+      .composer-hint { display: none; }
+      .composer-actions { justify-content: flex-end; }
+      .workflow-panel { padding: 14px 12px; }
+      .workflow-caption { font-size: 9px; }
+      .stage-label { font-size: 9px; }
+      .workspace-grid { grid-template-columns: 1fr; gap: 12px; }
+      .code-body { min-height: 210px; max-height: 330px; }
+      .report-body { min-height: 145px; max-height: 260px; }
+      .agents-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .activity-page { min-height: calc(100vh - 62px); }
+      .activity-log { max-height: none; min-height: calc(100vh - 270px); padding: 12px; }
+      .activity-panel { min-height: 420px; }
+    }
+    @media (max-width: 390px) {
+      .topbar { padding: 0 10px; }
+      .brand { gap: 7px; }
+      .brand-title { max-width: 94px; font-size: 11px; line-height: 1.25; }
+      .tab { padding: 0 7px; }
+      .tab-count { min-width: 16px; padding: 1px 4px; }
+      .page { width: calc(100% - 22px); }
+      .file-label, .button { min-height: 36px; padding: 0 10px; font-size: 10px; }
+      .agent-card { padding: 10px 9px; }
+      .agent-name { gap: 6px; }
+      .agent-name span:last-child { font-size: 9px; }
+      .agent-state { font-size: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     }
   </style>
 </head>
-
-<body class="text-white min-h-screen overflow-hidden relative">
-
-  <!-- NAV -->
-  <nav class="fixed top-0 left-0 right-0 bg-dark-card/90 backdrop-blur border-b border-dark-border z-50 px-6 py-3">
-    <div class="flex items-center justify-between">
-      <div class="flex items-center space-x-3">
-        <div class="w-7 h-7 rounded bg-gradient-to-br from-neon-blue to-neon-purple flex items-center justify-center">
-          <span class="font-display font-800 text-xs text-dark-bg">AI</span>
-        </div>
-        <h1 class="font-display font-700 text-white tracking-tight">Multi-Agent Workflow</h1>
-      </div>
-      <div class="flex items-center space-x-2">
-        <div class="w-2 h-2 rounded-full bg-red-500" id="connectionStatus"></div>
-        <span class="font-mono text-xs text-gray-500" id="connectionText">Disconnected</span>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">AI</div>
+      <div>
+        <div class="brand-title">Multi-Agent Workflow</div>
+        <div class="brand-caption">Research · code · verify · report</div>
       </div>
     </div>
-  </nav>
-
-  <div class="pt-16 flex h-screen relative z-10">
-
-    <!-- SIDEBAR: Live Logs -->
-    <div class="w-72 bg-dark-sidebar border-r border-dark-border flex flex-col flex-shrink-0">
-      <div class="px-4 py-3 border-b border-dark-border flex items-center justify-between">
-        <div>
-          <h2 class="font-display font-700 text-sm text-neon-blue tracking-wide">Live Logs</h2>
-          <p class="text-gray-600 text-xs font-mono mt-0.5">Agent interactions</p>
-        </div>
-        <!-- blinking cursor -->
-        <div class="w-1.5 h-3.5 bg-neon-blue rounded-sm" style="animation: terminalBlink 1s step-end infinite;"></div>
-      </div>
-      <div class="flex-1 overflow-y-auto p-3 space-y-2" id="chatContainer"></div>
-    </div>
-
-    <!-- MAIN AREA -->
-    <div class="flex-1 flex flex-col overflow-hidden">
-
-      <!-- PROGRESS BAR -->
-      <div class="bg-dark-card/60 border-b border-dark-border px-8 py-5">
-        <div class="relative flex items-center justify-between max-w-3xl mx-auto">
-          <!-- track -->
-          <div class="absolute top-5 left-0 right-0 h-px bg-dark-border"></div>
-          <!-- fill -->
-          <div class="absolute top-5 left-0 h-px bg-gradient-to-r from-neon-blue to-neon-purple" id="progressLine" style="width:0%"></div>
-
-          <!-- stages: planner researcher coder reporter -->
-          <div class="flex justify-between w-full">
-            <div class="flex flex-col items-center gap-2" id="stage-planner">
-              <div class="circle-bg w-10 h-10 rounded-full bg-dark-border flex items-center justify-center z-10 transition-all duration-500 border border-dark-border">
-                <span class="font-mono font-700 text-xs text-gray-500 circle-num">1</span>
-              </div>
-              <span class="font-mono text-[10px] text-gray-600 uppercase tracking-widest stage-label">Plan</span>
-            </div>
-            <div class="flex flex-col items-center gap-2" id="stage-researcher">
-              <div class="circle-bg w-10 h-10 rounded-full bg-dark-border flex items-center justify-center z-10 transition-all duration-500 border border-dark-border">
-                <span class="font-mono font-700 text-xs text-gray-500 circle-num">2</span>
-              </div>
-              <span class="font-mono text-[10px] text-gray-600 uppercase tracking-widest stage-label">Research</span>
-            </div>
-            <div class="flex flex-col items-center gap-2" id="stage-coder">
-              <div class="circle-bg w-10 h-10 rounded-full bg-dark-border flex items-center justify-center z-10 transition-all duration-500 border border-dark-border">
-                <span class="font-mono font-700 text-xs text-gray-500 circle-num">3</span>
-              </div>
-              <span class="font-mono text-[10px] text-gray-600 uppercase tracking-widest stage-label">Code</span>
-            </div>
-            <div class="flex flex-col items-center gap-2" id="stage-reporter">
-              <div class="circle-bg w-10 h-10 rounded-full bg-dark-border flex items-center justify-center z-10 transition-all duration-500 border border-dark-border">
-                <span class="font-mono font-700 text-xs text-gray-500 circle-num">4</span>
-              </div>
-              <span class="font-mono text-[10px] text-gray-600 uppercase tracking-widest stage-label">Report</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- CONTENT SCROLL AREA -->
-      <div class="flex-1 overflow-y-auto p-5 pb-28 space-y-5">
-
-        <!-- ROW 1: Code + Results -->
-        <div class="grid grid-cols-3 gap-5">
-
-          <!-- Code Editor Panel -->
-          <div class="col-span-2 bg-dark-card rounded-lg border border-dark-border flex flex-col" style="height:320px">
-            <div class="bg-dark-bg px-4 py-2.5 rounded-t-lg flex items-center justify-between border-b border-dark-border">
-              <div class="flex items-center gap-2">
-                <div class="flex gap-1.5">
-                  <div class="w-2.5 h-2.5 rounded-full bg-red-500/70"></div>
-                  <div class="w-2.5 h-2.5 rounded-full bg-yellow-500/70"></div>
-                  <div class="w-2.5 h-2.5 rounded-full bg-green-500/70"></div>
-                </div>
-                <span class="font-mono text-xs text-gray-500">solution.py</span>
-              </div>
-              <span class="attempt-badge hidden" id="codeAttemptBadge">attempt 1</span>
-            </div>
-            <div class="code-block flex-1 p-4 overflow-auto text-neon-blue" id="codeContainer">
-              <div class="text-gray-700 h-full flex items-center justify-center font-mono text-xs italic">
-                — waiting for code generation —
-              </div>
-            </div>
-          </div>
-
-          <!-- Results Panel -->
-          <div class="bg-dark-card rounded-lg border border-dark-border p-5 flex flex-col justify-between" style="height:320px">
-            <div>
-              <h4 class="font-display font-700 text-sm text-white mb-4 tracking-wide">Results</h4>
-              <div class="space-y-3" id="metricsContainer">
-                <div class="bg-dark-bg rounded p-3 flex justify-between items-center border border-dark-border">
-                  <span class="font-mono text-xs text-gray-600">Status</span>
-                  <span class="font-mono text-xs text-yellow-500">Pending</span>
-                </div>
-                <div class="bg-dark-bg rounded p-3 flex justify-between items-center border border-dark-border">
-                  <span class="font-mono text-xs text-gray-600">Accuracy</span>
-                  <span class="font-mono text-xs text-gray-700">—</span>
-                </div>
-                <div class="bg-dark-bg rounded p-3 flex justify-between items-center border border-dark-border">
-                  <span class="font-mono text-xs text-gray-600">Time</span>
-                  <span class="font-mono text-xs text-gray-700">—</span>
-                </div>
-              </div>
-            </div>
-            <button id="downloadBtn" disabled
-              class="w-full mt-4 bg-dark-bg text-gray-600 cursor-not-allowed px-4 py-2.5 rounded-lg font-display font-600 text-sm border border-dark-border transition-all">
-              Download Report
-            </button>
-          </div>
-        </div>
-
-        <!-- ROW 2: Execution Terminal (hidden until execution event) -->
-        <div id="terminalSection" class="hidden">
-          <div class="terminal-wrap">
-            <div class="px-4 py-2 border-b border-dark-border flex items-center justify-between bg-dark-bg/60">
-              <div class="flex items-center gap-2">
-                <div class="w-2 h-2 rounded-full" id="terminalDot"></div>
-                <span class="font-mono text-[10px] text-gray-500 uppercase tracking-widest">Sandbox Output</span>
-              </div>
-              <span class="font-mono text-[10px]" id="terminalStatus"></span>
-            </div>
-            <div class="terminal-body" id="terminalBody"></div>
-          </div>
-        </div>
-
-        <!-- ROW 3: Agent Status Cards (5 cards: planner, researcher, coder, executor, reporter) -->
-        <div>
-          <h2 class="font-display font-700 text-sm text-neon-blue tracking-widest uppercase mb-3">Agent Status</h2>
-          <div class="grid grid-cols-5 gap-3">
-
-            <div id="card-planner" class="bg-dark-card p-4 rounded-xl border border-dark-border transition-all duration-300">
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="font-display font-600 text-sm text-white">Planner</h3>
-                <div class="w-1.5 h-1.5 rounded-full bg-gray-700 status-dot transition-all"></div>
-              </div>
-              <p class="font-mono text-[10px] text-gray-600 status-text">Idle</p>
-            </div>
-
-            <div id="card-researcher" class="bg-dark-card p-4 rounded-xl border border-dark-border transition-all duration-300">
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="font-display font-600 text-sm text-white">Researcher</h3>
-                <div class="w-1.5 h-1.5 rounded-full bg-gray-700 status-dot transition-all"></div>
-              </div>
-              <p class="font-mono text-[10px] text-gray-600 status-text">Idle</p>
-            </div>
-
-            <div id="card-coder" class="bg-dark-card p-4 rounded-xl border border-dark-border transition-all duration-300">
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="font-display font-600 text-sm text-white">Coder</h3>
-                <div class="w-1.5 h-1.5 rounded-full bg-gray-700 status-dot transition-all"></div>
-              </div>
-              <p class="font-mono text-[10px] text-gray-600 status-text">Idle</p>
-            </div>
-
-            <!-- NEW: Executor card -->
-            <div id="card-executor" class="bg-dark-card p-4 rounded-xl border border-dark-border transition-all duration-300">
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="font-display font-600 text-sm text-white">Executor</h3>
-                <div class="w-1.5 h-1.5 rounded-full bg-gray-700 status-dot transition-all"></div>
-              </div>
-              <p class="font-mono text-[10px] text-gray-600 status-text">Idle</p>
-            </div>
-
-            <div id="card-reporter" class="bg-dark-card p-4 rounded-xl border border-dark-border transition-all duration-300">
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="font-display font-600 text-sm text-white">Reporter</h3>
-                <div class="w-1.5 h-1.5 rounded-full bg-gray-700 status-dot transition-all"></div>
-              </div>
-              <p class="font-mono text-[10px] text-gray-600 status-text">Idle</p>
-            </div>
-
-          </div>
-        </div>
-
+    <div class="topbar-right">
+      <nav class="view-tabs" aria-label="Main navigation">
+        <button class="tab" type="button" data-view="workspace" aria-selected="true">Workspace</button>
+        <button class="tab" type="button" data-view="activity" aria-selected="false">
+          Agent activity <span class="tab-count" id="activityCount">0</span>
+        </button>
+      </nav>
+      <div class="connection" aria-live="polite">
+        <span class="connection-dot disconnected" id="connectionStatus"></span>
+        <span id="connectionText">Connecting</span>
       </div>
     </div>
-  </div>
+  </header>
 
-  <!-- INPUT BAR -->
-  <div class="fixed bottom-0 left-72 right-0 bg-dark-card/95 backdrop-blur border-t border-dark-border p-4 z-50">
-    <div class="flex space-x-3 max-w-5xl mx-auto items-center">
+  <main>
+    <section class="page" id="workspaceView" aria-labelledby="workspaceTitle">
+      <div class="page-heading">
+        <p class="eyebrow">Your AI workspace</p>
+        <h1 id="workspaceTitle">Turn a task into a working result.</h1>
+        <p class="page-description">Describe what you need. Your agents will plan, research, build, run, and deliver a report.</p>
+      </div>
 
-      <label class="cursor-pointer bg-dark-bg hover:bg-dark-border text-gray-400 hover:text-neon-blue p-3 rounded-lg border border-dark-border transition-all flex-shrink-0" title="Upload PDF">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
-        </svg>
-        <input type="file" id="pdfInput" class="hidden" accept=".pdf"/>
-      </label>
+      <form class="panel composer" id="taskForm">
+        <label class="composer-label" for="taskInput">What would you like the agents to do?</label>
+        <textarea class="task-input" id="taskInput" rows="3" placeholder="Describe a task — for example, analyze an uploaded PDF and build a scraper for the API it documents." required></textarea>
+        <div class="composer-actions">
+          <span class="composer-hint">Tip: press Ctrl + Enter to run</span>
+          <div class="action-group">
+            <label class="file-label" for="pdfInput" title="Upload a PDF for document research">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v5h14v-5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span id="fileLabelText">Add PDF</span>
+              <input type="file" id="pdfInput" accept=".pdf,application/pdf">
+            </label>
+            <button class="button button-primary" id="startBtn" type="submit" disabled>Connecting…</button>
+          </div>
+        </div>
+      </form>
 
-      <input id="taskInput" type="text"
-        placeholder="Describe a task — e.g. 'Analyse the PDF and write a scraper for the API it documents'"
-        class="flex-1 bg-dark-bg text-white rounded-lg px-4 py-3 border border-dark-border focus:outline-none focus:border-neon-blue font-mono text-sm transition-colors placeholder-gray-700">
+      <section class="panel workflow-panel" aria-label="Workflow progress">
+        <div class="panel-heading">
+          <h2 class="panel-title">Workflow</h2>
+          <span class="workflow-caption" id="workflowCaption">Ready when you are</span>
+        </div>
+        <div class="stages">
+          <div class="stage-track" aria-hidden="true"></div>
+          <div class="stage-progress" id="stageProgress" aria-hidden="true"></div>
+          <div class="stage" id="stage-planner" data-state="idle"><span class="stage-marker">01</span><span class="stage-label">Plan</span></div>
+          <div class="stage" id="stage-researcher" data-state="idle"><span class="stage-marker">02</span><span class="stage-label">Research</span></div>
+          <div class="stage" id="stage-coder" data-state="idle"><span class="stage-marker">03</span><span class="stage-label">Build &amp; run</span></div>
+          <div class="stage" id="stage-reporter" data-state="idle"><span class="stage-marker">04</span><span class="stage-label">Report</span></div>
+        </div>
+      </section>
 
-      <button id="startBtn" disabled
-        class="bg-dark-border text-gray-500 px-6 py-3 rounded-lg font-display font-600 text-sm transition-all whitespace-nowrap flex-shrink-0">
-        Connecting…
-      </button>
-    </div>
-  </div>
+      <div class="workspace-grid">
+        <section class="panel code-panel" aria-labelledby="codeTitle">
+          <div class="panel-heading panel-heading-bar">
+            <div class="panel-tools">
+              <h2 class="panel-title" id="codeTitle">Generated code</h2>
+              <span class="file-chip">solution.py</span>
+            </div>
+            <span class="attempt" id="codeAttemptBadge" hidden>Attempt 1</span>
+          </div>
+          <pre class="code-body placeholder" id="codeContainer">Your solution will appear here when the Coder agent is ready.</pre>
+        </section>
+
+        <section class="panel report-panel" aria-labelledby="reportTitle">
+          <div class="panel-heading panel-heading-bar">
+            <h2 class="panel-title" id="reportTitle">Final report</h2>
+            <span class="report-meta"><span class="report-dot" id="reportDot"></span><span id="reportStatus">Waiting</span></span>
+          </div>
+          <pre class="report-body placeholder" id="reportContent">Your agents' findings and verified result will appear here.</pre>
+          <div class="report-footer">
+            <button class="button button-primary" id="downloadBtn" type="button" disabled>Download report</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel terminal-panel" id="terminalSection" aria-labelledby="terminalTitle" hidden>
+        <div class="panel-heading panel-heading-bar">
+          <h2 class="panel-title" id="terminalTitle">Sandbox output</h2>
+          <span class="terminal-status" id="terminalStatus">Waiting</span>
+        </div>
+        <pre class="terminal-body" id="terminalBody"></pre>
+      </section>
+
+      <section class="panel agents-panel" aria-labelledby="agentsTitle">
+        <div class="panel-heading">
+          <h2 class="panel-title" id="agentsTitle">Agent update flow</h2>
+          <span class="workflow-caption">Live status</span>
+        </div>
+        <div class="agents-list">
+          <div class="agent-card" id="card-planner" data-state="idle"><div class="agent-name"><span class="status-dot"></span><span>Planner</span></div><span class="agent-state">Idle</span></div>
+          <div class="agent-card" id="card-researcher" data-state="idle"><div class="agent-name"><span class="status-dot"></span><span>Researcher</span></div><span class="agent-state">Idle</span></div>
+          <div class="agent-card" id="card-coder" data-state="idle"><div class="agent-name"><span class="status-dot"></span><span>Coder</span></div><span class="agent-state">Idle</span></div>
+          <div class="agent-card" id="card-executor" data-state="idle"><div class="agent-name"><span class="status-dot"></span><span>Executor</span></div><span class="agent-state">Idle</span></div>
+          <div class="agent-card" id="card-reporter" data-state="idle"><div class="agent-name"><span class="status-dot"></span><span>Reporter</span></div><span class="agent-state">Idle</span></div>
+        </div>
+      </section>
+    </section>
+
+    <section class="page activity-page" id="activityView" aria-labelledby="activityTitle" hidden>
+      <div class="page-heading">
+        <p class="eyebrow">Live agent communication</p>
+        <h1 id="activityTitle">Inside the workflow.</h1>
+        <p class="page-description">Follow each handoff, research update, code revision, and execution result as it happens.</p>
+      </div>
+      <section class="panel activity-panel" aria-label="Agent communication log">
+        <div class="activity-heading">
+          <h2 class="panel-title">Communication timeline</h2>
+          <span class="live-label"><span class="status-dot"></span>Live feed</span>
+        </div>
+        <div class="activity-log" id="chatContainer" aria-live="polite" aria-relevant="additions">
+          <div class="activity-empty" id="activityEmpty"><strong>No agent updates yet</strong><span>Start a workflow to see the communication here.</span></div>
+        </div>
+      </section>
+    </section>
+  </main>
 
   <script>
-    // ─── Element refs ───────────────────────────────────────────────
-    const taskInput       = document.getElementById('taskInput');
-    const startBtn        = document.getElementById('startBtn');
-    const downloadBtn     = document.getElementById('downloadBtn');
-    const connectionStatus= document.getElementById('connectionStatus');
-    const connectionText  = document.getElementById('connectionText');
-    const pdfInput        = document.getElementById('pdfInput');
-
+    const taskInput = document.getElementById('taskInput');
+    const taskForm = document.getElementById('taskForm');
+    const startBtn = document.getElementById('startBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const pdfInput = document.getElementById('pdfInput');
+    const connectionStatus = document.getElementById('connectionStatus');
+    const connectionText = document.getElementById('connectionText');
+    const chatContainer = document.getElementById('chatContainer');
+    const activityEmpty = document.getElementById('activityEmpty');
+    const tabButtons = document.querySelectorAll('[data-view]');
+    const stageNames = ['planner', 'researcher', 'coder', 'reporter'];
+    const agentNames = ['planner', 'researcher', 'coder', 'executor', 'reporter'];
+    const agentLabels = {
+      planner: 'Planner',
+      researcher: 'Researcher',
+      coder: 'Coder',
+      executor: 'Executor',
+      reporter: 'Reporter'
+    };
     let socket;
+    let connected = false;
+    let running = false;
+    let reportDownloadRequested = false;
+    let communicationCount = 0;
 
-    // ─── WebSocket ──────────────────────────────────────────────────
+    tabButtons.forEach((button) => {
+      button.addEventListener('click', () => showView(button.dataset.view));
+    });
+
+    function showView(view) {
+      const isWorkspace = view === 'workspace';
+      document.getElementById('workspaceView').hidden = !isWorkspace;
+      document.getElementById('activityView').hidden = isWorkspace;
+      tabButtons.forEach((button) => {
+        button.setAttribute('aria-selected', String(button.dataset.view === view));
+      });
+    }
+
+    function updateStartButton() {
+      startBtn.disabled = !connected || running || !taskInput.value.trim();
+      startBtn.textContent = !connected ? 'Connecting…' : running ? 'Workflow running…' : 'Run workflow';
+    }
+
     function connect() {
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      socket = new WebSocket(`${proto}//${window.location.host}/ws`);
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      socket = new WebSocket(`${protocol}//${window.location.host}/ws`);
 
       socket.onopen = () => {
-        connectionStatus.className = 'w-2 h-2 rounded-full bg-neon-green shadow-[0_0_8px_rgba(0,255,136,0.8)]';
+        connected = true;
+        connectionStatus.className = 'connection-dot connected';
         connectionText.textContent = 'Connected';
-        startBtn.disabled = false;
-        startBtn.textContent = 'Run Workflow';
-        startBtn.className = 'bg-gradient-to-r from-neon-blue to-neon-purple text-dark-bg px-6 py-3 rounded-lg font-display font-700 text-sm hover:opacity-90 transition-all whitespace-nowrap flex-shrink-0 shadow-[0_0_20px_rgba(0,212,255,0.25)]';
+        updateStartButton();
       };
 
       socket.onmessage = (event) => {
-        const data = JSON.parse(event.data);
+        let data;
+        try {
+          data = JSON.parse(event.data);
+        } catch (error) {
+          addChatMessage('System', `Received an invalid server message: ${error.message}`);
+          return;
+        }
         switch (data.type) {
-          case 'chat':      addChatMessage(data.agent, data.message, data.revision); break;
-          case 'progress':  updateProgress(data.stage);   break;
-          case 'code':      updateCode(data.code, data.revision); break;
-          case 'execution': updateExecution(data);        break;
-          case 'metrics':   updateMetrics(data);          break;
-          case 'report_data': triggerDownload(data.content, data.filename); break;
-          case 'error':     addChatMessage('System', `Error: ${data.message}`); break;
+          case 'chat':
+            addChatMessage(data.agent, data.message, data.revision);
+            if (data.agent === 'Reporter' && String(data.message).toLowerCase().includes('workflow complete')) {
+              completeWorkflow();
+              if (document.getElementById('reportContent').classList.contains('placeholder')) {
+                document.getElementById('reportStatus').textContent = 'Available to load';
+                downloadBtn.disabled = false;
+              }
+            }
+            break;
+          case 'progress':
+            updateProgress(data.stage);
+            break;
+          case 'code':
+            updateCode(data.code, data.revision);
+            break;
+          case 'execution':
+            updateExecution(data);
+            break;
+          case 'metrics':
+            updateMetrics(data);
+            break;
+          case 'report':
+            updateReport(data.content);
+            break;
+          case 'report_data':
+            updateReport(data.content);
+            if (reportDownloadRequested) triggerDownload(data.content, data.filename);
+            reportDownloadRequested = false;
+            break;
+          case 'error':
+            addChatMessage('System', `Error: ${data.message}`);
+            if (reportDownloadRequested) {
+              reportDownloadRequested = false;
+              downloadBtn.disabled = false;
+              downloadBtn.textContent = 'Download report';
+            }
+            setRunning(false);
+            break;
         }
       };
 
       socket.onclose = () => {
-        connectionStatus.className = 'w-2 h-2 rounded-full bg-red-500';
+        connected = false;
+        connectionStatus.className = 'connection-dot disconnected';
         connectionText.textContent = 'Disconnected';
-        startBtn.disabled = true;
-        startBtn.textContent = 'Reconnecting…';
-        startBtn.className = 'bg-dark-border text-gray-500 px-6 py-3 rounded-lg font-display font-600 text-sm transition-all whitespace-nowrap flex-shrink-0';
-        setTimeout(connect, 3000);
+        if (running) {
+          running = false;
+          document.getElementById('workflowCaption').textContent = 'Connection lost — reconnecting…';
+        }
+        if (reportDownloadRequested) {
+          reportDownloadRequested = false;
+          downloadBtn.disabled = false;
+          downloadBtn.textContent = 'Download report';
+        }
+        updateStartButton();
+        window.setTimeout(connect, 3000);
       };
     }
 
-    // ─── PDF Upload ──────────────────────────────────────────────────
     pdfInput.addEventListener('change', async () => {
       const file = pdfInput.files[0];
       if (!file) return;
+      document.getElementById('fileLabelText').textContent = file.name;
       addChatMessage('User', `Uploading PDF: ${file.name}`);
-      const fd = new FormData();
-      fd.append('file', file);
+      const formData = new FormData();
+      formData.append('file', file);
       try {
-        const res  = await fetch('/upload_pdf', { method: 'POST', body: fd });
-        const data = await res.json();
-        if (data.error) {
-          addChatMessage('System', `PDF upload failed — ${data.error}`);
+        const response = await fetch('/upload_pdf', { method: 'POST', body: formData });
+        const data = await response.json();
+        if (!response.ok || data.error) {
+          addChatMessage('System', `PDF upload failed — ${data.error || response.statusText}`);
         } else {
           addChatMessage('System', `PDF ready — ${data.chunks} chunks indexed`);
         }
-      } catch (err) {
-        addChatMessage('System', `PDF upload error — ${err.message}`);
+      } catch (error) {
+        addChatMessage('System', `PDF upload error — ${error.message}`);
       }
     });
 
-    // ─── Send task ────────────────────────────────────────────────────
-    startBtn.addEventListener('click', sendMessage);
-    taskInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+    taskInput.addEventListener('input', updateStartButton);
+    taskInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        taskForm.requestSubmit();
+      }
+    });
 
-    function sendMessage() {
+    taskForm.addEventListener('submit', (event) => {
+      event.preventDefault();
       const task = taskInput.value.trim();
-      if (!task || startBtn.disabled) return;
+      if (!task || !connected || running) return;
       resetUI();
       addChatMessage('User', task);
-      // Send as plain text — backend stores this directly as the task
       socket.send(task);
       taskInput.value = '';
-    }
+      setRunning(true);
+      setAgentState('planner', 'active');
+      document.getElementById('workflowCaption').textContent = 'Waiting for Planner…';
+    });
 
     downloadBtn.addEventListener('click', () => {
       if (socket && socket.readyState === WebSocket.OPEN) {
+        reportDownloadRequested = true;
+        downloadBtn.disabled = true;
+        downloadBtn.textContent = 'Loading report…';
         socket.send(JSON.stringify({ type: 'get_report' }));
       }
     });
 
-    // ─── Progress bar + agent cards ──────────────────────────────────
-    // Stages 1–4 map to: planner, researcher, coder, reporter
-    // Executor card is driven separately by updateExecution()
-    const STAGES = ['planner', 'researcher', 'coder', 'reporter'];
-
-    function updateProgress(stageNum) {
-      const activeIdx = stageNum - 1;
-      const pct = STAGES.length > 1 ? (activeIdx / (STAGES.length - 1)) * 100 : 0;
-      document.getElementById('progressLine').style.width = `${pct}%`;
-
-      STAGES.forEach((stage, idx) => {
-        const stageEl = document.getElementById(`stage-${stage}`);
-        const circle  = stageEl.querySelector('.circle-bg');
-        const num     = stageEl.querySelector('.circle-num');
-
-        if (idx < activeIdx) {
-          // Done
-          circle.className = 'circle-bg w-10 h-10 rounded-full bg-neon-green/20 border border-neon-green/50 flex items-center justify-center z-10 transition-all duration-500';
-          num.className    = 'font-mono font-700 text-xs text-neon-green circle-num';
-          circle.classList.remove('progress-glow');
-        } else if (idx === activeIdx) {
-          // Active
-          circle.className = 'circle-bg w-10 h-10 rounded-full bg-neon-blue/20 border border-neon-blue flex items-center justify-center z-10 transition-all duration-500 progress-glow';
-          num.className    = 'font-mono font-700 text-xs text-neon-blue circle-num';
-        } else {
-          // Future
-          circle.className = 'circle-bg w-10 h-10 rounded-full bg-dark-border border border-dark-border flex items-center justify-center z-10 transition-all duration-500';
-          num.className    = 'font-mono font-700 text-xs text-gray-600 circle-num';
-          circle.classList.remove('progress-glow');
-        }
-      });
-
-      // Agent cards for stage-mapped agents
-      STAGES.forEach((stage, idx) => {
-        setCardState(stage, idx < activeIdx ? 'done' : idx === activeIdx ? 'active' : 'idle');
-      });
-
-      // When reporter fires (stage 4), mark executor done too
-      if (stageNum === 4) setCardState('executor', 'done');
+    function setRunning(value) {
+      running = value;
+      document.getElementById('workflowCaption').textContent = value ? 'Agents are working…' : 'Ready when you are';
+      updateStartButton();
     }
 
-    function setCardState(cardId, state) {
-      const card = document.getElementById(`card-${cardId}`);
+    function completeWorkflow() {
+      stageNames.forEach((name) => {
+        document.getElementById(`stage-${name}`).dataset.state = 'done';
+      });
+      document.getElementById('stageProgress').style.width = '100%';
+      setAgentState('reporter', 'done');
+      setRunning(false);
+      document.getElementById('workflowCaption').textContent = 'Workflow complete';
+    }
+
+    function updateProgress(stageNumber) {
+      const activeIndex = stageNumber - 1;
+      document.getElementById('stageProgress').style.width = `${Math.max(0, Math.min(100, activeIndex * (100 / (stageNames.length - 1))))}%`;
+      stageNames.forEach((name, index) => {
+        const state = index < activeIndex ? 'done' : index === activeIndex ? 'active' : 'idle';
+        document.getElementById(`stage-${name}`).dataset.state = state;
+        setAgentState(name, state);
+      });
+      if (stageNumber === 4) setAgentState('executor', 'done');
+    }
+
+    function setAgentState(name, state) {
+      const card = document.getElementById(`card-${name}`);
       if (!card) return;
-      const dot  = card.querySelector('.status-dot');
-      const txt  = card.querySelector('.status-text');
-
-      card.classList.remove('agent-active', 'agent-done', 'border-dark-border');
-      dot.classList.remove('bg-gray-700', 'bg-yellow-400', 'bg-neon-green', 'bg-neon-red', 'animate-ping');
-
-      if (state === 'active') {
-        card.classList.add('agent-active');
-        dot.classList.add('bg-yellow-400', 'animate-ping');
-        txt.textContent = 'Working…';
-        txt.className   = 'font-mono text-[10px] text-yellow-400 status-text';
-      } else if (state === 'done') {
-        card.classList.add('agent-done');
-        dot.classList.add('bg-neon-green');
-        txt.textContent = 'Done';
-        txt.className   = 'font-mono text-[10px] text-neon-green status-text';
-      } else if (state === 'failed') {
-        card.classList.add('border-neon-red/50');
-        dot.classList.add('bg-neon-red');
-        txt.textContent = 'Failed – retrying';
-        txt.className   = 'font-mono text-[10px] text-neon-red status-text';
-      } else {
-        card.classList.add('border-dark-border');
-        dot.classList.add('bg-gray-700');
-        txt.textContent = 'Idle';
-        txt.className   = 'font-mono text-[10px] text-gray-600 status-text';
-      }
+      card.dataset.state = state;
+      const labels = { idle: 'Idle', active: 'Working', done: 'Done', failed: 'Failed' };
+      card.querySelector('.agent-state').textContent = labels[state] || 'Idle';
     }
 
-    // ─── Code update ─────────────────────────────────────────────────
     function updateCode(code, revision) {
       const container = document.getElementById('codeContainer');
-      container.innerHTML = `<pre><code>${escapeHtml(code)}</code></pre>`;
+      container.textContent = code || 'The Coder did not return a code block.';
+      container.classList.toggle('placeholder', !code);
       const badge = document.getElementById('codeAttemptBadge');
       if (revision && revision > 1) {
-        badge.textContent = `attempt ${revision}`;
-        badge.classList.remove('hidden');
+        badge.textContent = `Attempt ${revision}`;
+        badge.hidden = false;
       } else {
-        badge.classList.add('hidden');
+        badge.hidden = true;
       }
     }
 
-    // ─── Execution terminal (NEW) ─────────────────────────────────────
     function updateExecution(data) {
       const section = document.getElementById('terminalSection');
-      const body    = document.getElementById('terminalBody');
-      const dot     = document.getElementById('terminalDot');
-      const status  = document.getElementById('terminalStatus');
-
-      section.classList.remove('hidden');
-
-      if (data.success) {
-        dot.className    = 'w-2 h-2 rounded-full bg-neon-green';
-        status.textContent = '✓ EXIT 0';
-        status.className = 'font-mono text-[10px] text-neon-green';
-        body.className   = 'terminal-body terminal-success';
-        setCardState('executor', 'done');
-      } else {
-        dot.className    = 'w-2 h-2 rounded-full bg-neon-red';
-        status.textContent = '✗ EXIT 1';
-        status.className = 'font-mono text-[10px] text-neon-red';
-        body.className   = 'terminal-body terminal-error';
-        setCardState('executor', 'failed');
-      }
-
+      const body = document.getElementById('terminalBody');
+      const status = document.getElementById('terminalStatus');
+      section.hidden = false;
       body.textContent = data.output || '(no output)';
+      body.className = `terminal-body ${data.success ? 'success' : 'failed'}`;
+      status.textContent = data.success ? 'Execution passed' : 'Execution failed';
+      status.className = `terminal-status ${data.success ? 'success' : 'failed'}`;
+      setAgentState('executor', data.success ? 'done' : 'failed');
+      setAgentState('coder', data.success ? 'done' : 'failed');
     }
 
-    // ─── Metrics update ───────────────────────────────────────────────
     function updateMetrics(data) {
-      const container = document.getElementById('metricsContainer');
-      const isPassed  = ['passed', 'complete'].includes((data.systemStatus || '').toLowerCase());
-      const statusCol = isPassed ? 'text-neon-green' : 'text-neon-red';
-
-      container.innerHTML = `
-        <div class="bg-dark-bg rounded p-3 flex justify-between items-center border border-dark-border">
-          <span class="font-mono text-xs text-gray-600">Status</span>
-          <span class="font-mono text-xs font-700 ${statusCol}">${escapeHtml(data.systemStatus)}</span>
-        </div>
-        <div class="bg-dark-bg rounded p-3 flex justify-between items-center border border-dark-border">
-          <span class="font-mono text-xs text-gray-600">Accuracy</span>
-          <span class="font-mono text-xs text-neon-blue">${escapeHtml(data.accuracy)}</span>
-        </div>
-        <div class="bg-dark-bg rounded p-3 flex justify-between items-center border border-dark-border">
-          <span class="font-mono text-xs text-gray-600">Time</span>
-          <span class="font-mono text-xs text-neon-purple">${escapeHtml(data.processingTime)}</span>
-        </div>
-      `;
-
-      if (isPassed) {
-        downloadBtn.disabled = false;
-        downloadBtn.className = 'w-full mt-4 bg-gradient-to-r from-neon-blue to-neon-purple text-dark-bg hover:opacity-90 px-4 py-2.5 rounded-lg font-display font-700 text-sm transition-all shadow-[0_0_15px_rgba(0,212,255,0.2)]';
+      const passed = ['passed', 'complete'].includes((data.systemStatus || '').toLowerCase());
+      document.getElementById('workflowCaption').textContent = passed ? 'Workflow complete' : 'Workflow finished with errors';
+      if (data.systemStatus) {
+        const reportStatus = document.getElementById('reportStatus');
+        if (!document.getElementById('reportContent').textContent.trim() || document.getElementById('reportContent').classList.contains('placeholder')) {
+          reportStatus.textContent = data.systemStatus;
+        }
       }
     }
 
-    // ─── Chat messages ───────────────────────────────────────────────
-    const AGENT_COLORS = {
-      User:       'bg-neon-green/80',
-      Planner:    'bg-yellow-500/80',
-      Researcher: 'bg-blue-500/80',
-      Coder:      'bg-neon-purple/80',
-      Executor:   'bg-orange-500/80',   // NEW
-      Reporter:   'bg-teal-500/80',
-      System:     'bg-gray-600/80',
-    };
-
-    function addChatMessage(agent, msg, revision) {
-      const container = document.getElementById('chatContainer');
-      const div = document.createElement('div');
-      div.className = 'message-slide-in bg-dark-bg rounded-lg border border-dark-border p-3';
-
-      const avatarCol = AGENT_COLORS[agent] || 'bg-gray-600/80';
-      const formatted = escapeHtml(msg)
-        .replace(/```python([\s\S]*?)```/g,
-          '<div class="bg-black/40 p-2 rounded mt-1.5 text-[10px] font-mono text-neon-blue/80">$1</div>');
-
-      const revBadge = revision && revision > 1
-        ? `<span class="font-mono text-[9px] text-neon-purple/60 bg-neon-purple/10 px-1.5 py-0.5 rounded">×${revision}</span>`
-        : '';
-
-      div.innerHTML = `
-        <div class="flex items-center gap-2 mb-1.5">
-          <div class="w-4 h-4 rounded-sm ${avatarCol} flex items-center justify-center text-[9px] font-bold text-dark-bg flex-shrink-0">
-            ${agent[0]}
-          </div>
-          <span class="font-display font-600 text-[11px] text-gray-300">${agent}</span>
-          ${revBadge}
-          <span class="font-mono text-[9px] text-gray-700 ml-auto">${new Date().toLocaleTimeString()}</span>
-        </div>
-        <div class="font-mono text-[11px] text-gray-400 pl-6 leading-relaxed">${formatted}</div>
-      `;
-
-      container.appendChild(div);
-      container.scrollTop = container.scrollHeight;
+    function updateReport(content) {
+      const reportContent = document.getElementById('reportContent');
+      const reportStatus = document.getElementById('reportStatus');
+      const reportDot = document.getElementById('reportDot');
+      const report = String(content || '').trim();
+      reportContent.textContent = report || 'The reporter completed without returning report content.';
+      reportContent.classList.toggle('placeholder', !report);
+      reportStatus.textContent = report ? 'Ready' : 'Empty';
+      reportDot.classList.toggle('ready', Boolean(report));
+      downloadBtn.disabled = !report;
+      downloadBtn.textContent = 'Download report';
+      setAgentState('reporter', 'done');
+      completeWorkflow();
     }
 
-    // ─── Reset UI ────────────────────────────────────────────────────
+    function addChatMessage(agent, message, revision) {
+      const item = document.createElement('article');
+      item.className = 'activity-item';
+      item.dataset.agent = agent || 'System';
+
+      const heading = document.createElement('div');
+      heading.className = 'activity-heading';
+      const avatar = document.createElement('span');
+      avatar.className = 'activity-avatar';
+      avatar.textContent = (agent || 'S').charAt(0).toUpperCase();
+      const name = document.createElement('span');
+      name.className = 'activity-agent';
+      name.textContent = agent || 'System';
+      heading.append(avatar, name);
+
+      if (revision && revision > 1) {
+        const revisionLabel = document.createElement('span');
+        revisionLabel.className = 'activity-revision';
+        revisionLabel.textContent = `Revision ${revision}`;
+        heading.appendChild(revisionLabel);
+      }
+      const time = document.createElement('time');
+      time.className = 'activity-time';
+      time.dateTime = new Date().toISOString();
+      time.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      heading.appendChild(time);
+
+      const content = document.createElement('p');
+      content.className = 'activity-message';
+      content.textContent = String(message || '');
+      item.append(heading, content);
+      activityEmpty.hidden = true;
+      chatContainer.appendChild(item);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      communicationCount += 1;
+      document.getElementById('activityCount').textContent = communicationCount > 99 ? '99+' : String(communicationCount);
+
+      const stateByAgent = { Planner: 'planner', Researcher: 'researcher', Coder: 'coder', Executor: 'executor', Reporter: 'reporter' };
+      if (stateByAgent[agent]) {
+        if (agent === 'Executor' && String(message).includes('successfully')) {
+          setAgentState('executor', 'done');
+        } else if (agent === 'Executor' && String(message).includes('failed')) {
+          setAgentState('executor', 'failed');
+        } else if (agent === 'Reporter' && String(message).includes('complete')) {
+          setAgentState('reporter', 'done');
+        } else {
+          setAgentState(stateByAgent[agent], 'active');
+        }
+      }
+    }
+
     function resetUI() {
-      document.getElementById('chatContainer').innerHTML = '';
-      document.getElementById('codeContainer').innerHTML =
-        '<div class="text-gray-700 h-full flex items-center justify-center font-mono text-xs italic">— waiting for code generation —</div>';
-      document.getElementById('codeAttemptBadge').classList.add('hidden');
-      document.getElementById('terminalSection').classList.add('hidden');
-
-      ['planner','researcher','coder','executor','reporter'].forEach(id => setCardState(id, 'idle'));
-
-      // Reset progress line
-      document.getElementById('progressLine').style.width = '0%';
-      STAGES.forEach(stage => {
-        const el = document.getElementById(`stage-${stage}`);
-        const circle = el.querySelector('.circle-bg');
-        const num    = el.querySelector('.circle-num');
-        circle.className = 'circle-bg w-10 h-10 rounded-full bg-dark-border border border-dark-border flex items-center justify-center z-10 transition-all duration-500';
-        num.className    = 'font-mono font-700 text-xs text-gray-600 circle-num';
+      chatContainer.replaceChildren(activityEmpty);
+      activityEmpty.hidden = false;
+      communicationCount = 0;
+      document.getElementById('activityCount').textContent = '0';
+      updateCode('', 0);
+      document.getElementById('codeContainer').textContent = 'Your solution will appear here when the Coder agent is ready.';
+      document.getElementById('codeContainer').classList.add('placeholder');
+      document.getElementById('terminalSection').hidden = true;
+      document.getElementById('terminalBody').textContent = '';
+      document.getElementById('codeAttemptBadge').hidden = true;
+      document.getElementById('reportContent').textContent = "Your agents' findings and verified result will appear here.";
+      document.getElementById('reportContent').classList.add('placeholder');
+      document.getElementById('reportStatus').textContent = 'Waiting';
+      document.getElementById('reportDot').classList.remove('ready');
+      reportDownloadRequested = false;
+      downloadBtn.textContent = 'Download report';
+      document.getElementById('workflowCaption').textContent = 'Agents are starting…';
+      document.getElementById('stageProgress').style.width = '0%';
+      stageNames.forEach((name) => {
+        document.getElementById(`stage-${name}`).dataset.state = 'idle';
       });
-
+      agentNames.forEach((name) => setAgentState(name, 'idle'));
       downloadBtn.disabled = true;
-      downloadBtn.className = 'w-full mt-4 bg-dark-bg text-gray-600 cursor-not-allowed px-4 py-2.5 rounded-lg font-display font-600 text-sm border border-dark-border transition-all';
-      updateMetrics({ systemStatus: 'Pending', accuracy: '—', processingTime: '—' });
-    }
-
-    // ─── Helpers ─────────────────────────────────────────────────────
-    function escapeHtml(text) {
-      if (!text) return '';
-      return String(text)
-        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
-        .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
     }
 
     function triggerDownload(content, filename) {
       const blob = new Blob([content], { type: 'text/markdown' });
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement('a');
-      a.href = url; a.download = filename;
-      document.body.appendChild(a); a.click();
-      document.body.removeChild(a);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
       URL.revokeObjectURL(url);
     }
 
