@@ -198,6 +198,7 @@ async def process_graph_event(session_id: str, event: dict):
 
         await websocket.send_json({"type": "progress", "stage": 4})
         await websocket.send_json({"type": "metrics", **metrics})
+        await websocket.send_json({"type": "report", "content": report})
         await websocket.send_json({
             "type": "chat",
             "agent": "Reporter",
@@ -307,4 +308,4 @@ if __name__ == "__main__":
     import uvicorn
     print("Running on http://localhost:8000")
     # Use "main:app" instead of the app object directly
-    uvicorn.run("main:app", host="localhost", port=8000, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

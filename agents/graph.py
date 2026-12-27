@@ -69,7 +69,7 @@ def execute_python_code(code: str) -> str:
     """
     Execute Python code in a sandbox and return stdout / errors.
     Use this to test your code before finalising it.
-    Strip markdown fences before passing — plain Python only.
+    Strip markdown fences before passing — plain Python only got it.
     """
     # Strip accidental markdown fences the LLM might include
     clean = code.strip().removeprefix("```python").removeprefix("```").removesuffix("```").strip()

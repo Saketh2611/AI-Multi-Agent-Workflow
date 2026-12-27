@@ -62,7 +62,7 @@ User Task
 ```
 
 **Component breakdown:**
-- **Frontend** — Single `index.html` (Tailwind CSS + vanilla JS). Manages WebSocket events, renders the terminal output panel, code editor, agent status cards, and progress bar.
+- **Frontend** — Responsive `index.html` workspace for task input, generated code, execution output, reports, and agent status, with a separate live communication timeline.
 - **Backend** — FastAPI handles the WebSocket lifecycle, PDF uploads, and static assets.
 - **Agent Graph** — `agents/graph.py` — LangGraph `StateGraph` with 5 nodes and 2 conditional edges.
 - **Agents** — Researcher and Coder use `create_agent` (LangChain v1). Planner and Reporter are simple `prompt | llm` chains (no tools needed).
@@ -145,7 +145,7 @@ E2B_API_KEY=your_e2b_key_here
 ### 4. Run
 
 ```bash
-uvicorn main:app --reload
+uvicorn main:app --reload --host 0.0.0.0
 # or
 uv run main.py
 ```
@@ -184,6 +184,7 @@ The frontend communicates over a single `/ws` connection. Here are all message t
 | `code` | server → client | `code, revision` | Updates the code editor panel |
 | `execution` | server → client | `success: bool, output: str` | Terminal panel with sandbox result |
 | `metrics` | server → client | `accuracy, processingTime, systemStatus` | Results panel |
+| `report` | server → client | `content` | Displays the completed report in the workspace |
 | `report_data` | server → client | `filename, content` | Triggers Markdown download |
 | `error` | server → client | `message` | Displays error in log panel |
 | `get_report` | client → server | `type: "get_report"` | Requests report download |
