@@ -381,6 +381,7 @@
     .activity-item[data-agent="Planner"] .activity-avatar { background: #f2cb7c; }
     .activity-item[data-agent="Researcher"] .activity-avatar { background: #85baf3; }
     .activity-item[data-agent="Coder"] .activity-avatar { background: #b6a0ff; }
+    .activity-item[data-agent="Security Agent"] .activity-avatar { background: #ff8c91; }
     .activity-item[data-agent="Executor"] .activity-avatar { background: #f2a56f; }
     .activity-item[data-agent="Reporter"] .activity-avatar { background: #8bd8c1; }
     .activity-item[data-agent="User"] .activity-avatar { background: #b5e8a1; }
@@ -543,6 +544,7 @@
           <div class="agent-card" id="card-planner" data-state="idle"><div class="agent-name"><span class="status-dot"></span><span>Planner</span></div><span class="agent-state">Idle</span></div>
           <div class="agent-card" id="card-researcher" data-state="idle"><div class="agent-name"><span class="status-dot"></span><span>Researcher</span></div><span class="agent-state">Idle</span></div>
           <div class="agent-card" id="card-coder" data-state="idle"><div class="agent-name"><span class="status-dot"></span><span>Coder</span></div><span class="agent-state">Idle</span></div>
+          <div class="agent-card" id="card-security" data-state="idle"><div class="agent-name"><span class="status-dot"></span><span>Security Agent</span></div><span class="agent-state">Idle</span></div>
           <div class="agent-card" id="card-executor" data-state="idle"><div class="agent-name"><span class="status-dot"></span><span>Executor</span></div><span class="agent-state">Idle</span></div>
           <div class="agent-card" id="card-reporter" data-state="idle"><div class="agent-name"><span class="status-dot"></span><span>Reporter</span></div><span class="agent-state">Idle</span></div>
         </div>
@@ -579,11 +581,12 @@
     const activityEmpty = document.getElementById('activityEmpty');
     const tabButtons = document.querySelectorAll('[data-view]');
     const stageNames = ['planner', 'researcher', 'coder', 'reporter'];
-    const agentNames = ['planner', 'researcher', 'coder', 'executor', 'reporter'];
+    const agentNames = ['planner', 'researcher', 'coder', 'security', 'executor', 'reporter'];
     const agentLabels = {
       planner: 'Planner',
       researcher: 'Researcher',
       coder: 'Coder',
+      security: 'Security Agent',
       executor: 'Executor',
       reporter: 'Reporter'
     };
@@ -865,9 +868,13 @@
       communicationCount += 1;
       document.getElementById('activityCount').textContent = communicationCount > 99 ? '99+' : String(communicationCount);
 
-      const stateByAgent = { Planner: 'planner', Researcher: 'researcher', Coder: 'coder', Executor: 'executor', Reporter: 'reporter' };
+      const stateByAgent = { Planner: 'planner', Researcher: 'researcher', Coder: 'coder', 'Security Agent': 'security', Executor: 'executor', Reporter: 'reporter' };
       if (stateByAgent[agent]) {
-        if (agent === 'Executor' && String(message).includes('successfully')) {
+        if (agent === 'Security Agent' && String(message).startsWith('ALLOW')) {
+          setAgentState('security', 'done');
+        } else if (agent === 'Security Agent' && String(message).startsWith('BLOCK')) {
+          setAgentState('security', 'failed');
+        } else if (agent === 'Executor' && String(message).includes('successfully')) {
           setAgentState('executor', 'done');
         } else if (agent === 'Executor' && String(message).includes('failed')) {
           setAgentState('executor', 'failed');

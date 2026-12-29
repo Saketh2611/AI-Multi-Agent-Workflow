@@ -4,7 +4,7 @@
 
 A real-time, web-based dashboard that visualizes a team of **self-correcting, self-debugging AI Agents** collaborating to solve complex tasks. Built with **FastAPI**, **LangGraph**, and **Google Gemini 2.5 Flash**.
 
-Agents don't follow a straight line — they plan, research the web, read uploaded PDFs, **write and execute code in a sandbox**, verify the output, loop back on failure, and only finalize a report when the code actually runs.
+Agents don't follow a straight line — they plan, research the web, read uploaded PDFs, write code, run a dedicated LLM security analysis, execute code in a sandbox only when allowed, verify the output, loop back on failure, and finalize a report.
 
 ---
 
@@ -12,6 +12,7 @@ Agents don't follow a straight line — they plan, research the web, read upload
 
 - **🧠 Self-Healing Research Loop** — A quality-check node evaluates research results. If data is insufficient, the system automatically loops back to the Planner for a revised strategy (up to 3 attempts).
 - **⚙️ Self-Debugging Code Loop** — After code is generated, it runs in an isolated sandbox. If execution fails, the error is fed back to the Coder to fix and re-run (up to 3 attempts).
+- **🛡️ LLM Security Gate** — A dedicated Security Agent analyzes the original user task before execution. It returns `ALLOW` or `BLOCK`; `BLOCK` stops execution and sends its reason to the user.
 - **🧪 Sandboxed Code Execution** — Generated Python code runs only in an [E2B](https://e2b.dev) cloud sandbox (set `E2B_API_KEY`). If E2B is unavailable, execution fails closed; the host is never used as a fallback.
 - **🔍 Tool-Equipped Coder** — The Coder agent has access to both `web_search` (to look up fixes and docs) and `execute_python_code` (to test its own output), enabling a write → test → debug inner loop.
 - **📄 Document Intelligence (RAG)** — Upload PDFs directly. Content is chunked, embedded via Google Generative AI, and stored in **FAISS + PostgreSQL**, allowing agents to cite your documents.
@@ -47,16 +48,22 @@ User Task
  tools: web_search              │                    │
         execute_python_code     ▼                    │
                         ┌───────────────┐            │
-                        │   Executor    │────────────┘
-                        │  (clean run)  │
+                        │   Security    │
+                        │   Agent       │
                         └───────┬───────┘
-                                │ pass
-                                ▼
-                        ┌───────────────┐
-                        │   Reporter    │
-                        │    Chain      │
-                        └───────┬───────┘
-                                │
+                         BLOCK  │  ALLOW
+                           │    │
+                           │    ▼
+                           │  ┌───────────────┐
+                           │  │   Executor    │
+                           │  │  (clean run)  │
+                           │  └───────┬───────┘
+                           │          │ pass
+                           │          ▼
+                           └──►┌───────────────┐
+                              │   Reporter    │
+                              │    Chain      │
+                              └───────┬───────┘
                                 ▼
                            Final Report
 ```
@@ -64,8 +71,8 @@ User Task
 **Component breakdown:**
 - **Frontend** — Responsive `index.html` workspace for task input, generated code, execution output, reports, and agent status, with a separate live communication timeline.
 - **Backend** — FastAPI handles the WebSocket lifecycle, PDF uploads, and static assets.
-- **Agent Graph** — `agents/graph.py` — LangGraph `StateGraph` with 5 nodes and 2 conditional edges.
-- **Agents** — Researcher and Coder use `create_agent` (LangChain v1). Planner and Reporter are simple `prompt | llm` chains (no tools needed).
+- **Agent Graph** — `agents/graph.py` — LangGraph `StateGraph` with 6 nodes and 3 conditional edges.
+- **Agents** — Researcher and Coder use `create_agent` (LangChain v1). Planner, Security Agent, and Reporter use `prompt | llm` chains. Security Agent is the execution gate.
 - **Vector Store** — FAISS (in-memory search) + PostgreSQL (metadata) for PDF embeddings.
 
 ---
@@ -76,9 +83,11 @@ User Task
 2. **Researcher** — Runs `web_search` (Tavily) for live web data and `pdf_search` against uploaded PDFs. Feeds findings to the quality check.
 3. **⚖️ Quality Check** *(conditional edge)* — If research is thin or returns no results, loops back to Planner (max 3 iterations). Otherwise proceeds to Coder.
 4. **Coder** — Has an *internal* agent loop: writes code → calls `execute_python_code` → reads errors → calls `web_search` for fixes → rewrites → re-executes. Repeats until the code passes or it gives up.
-5. **Executor** — Runs the Coder's final output in a *fresh* sandbox pass. This is the ground-truth execution result that goes into the report.
-6. **⚖️ Execution Check** *(conditional edge)* — If the executor run fails and retries remain, sends the error back to the Coder. Otherwise proceeds to Reporter.
-7. **Reporter** — Compiles task, plan, research, code, and execution result (including whether it passed) into a final Markdown report with a quality score.
+5. **Security Agent** — An LLM analyzes the original user task for prompt injection, instruction override, secret extraction, destructive commands, raw model protocol payloads, and host environment access. It returns strict `ALLOW` or `BLOCK` JSON and displays its decision/reason to the user.
+6. **⚖️ Security Check** *(conditional edge)* — `ALLOW` proceeds to Executor. `BLOCK` stops execution and routes to Reporter.
+7. **Executor** — Runs the Coder's final output in a *fresh* sandbox pass only after Security Agent approval. This is the ground-truth execution result that goes into the report.
+8. **⚖️ Execution Check** *(conditional edge)* — If the executor run fails and retries remain, sends the error back to the Coder. Otherwise proceeds to Reporter.
+9. **Reporter** — Compiles task, plan, research, code, security decision, and execution result into a final Markdown report with a quality score.
 
 ---
 
@@ -106,7 +115,7 @@ User Task
 - [Google Gemini API Key](https://aistudio.google.com/)
 - [Tavily Search API Key](https://tavily.com/)
 - PostgreSQL database (for PDF vector storage)
-- *(Optional)* [E2B API Key](https://e2b.dev) for cloud sandbox execution
+- [E2B API Key](https://e2b.dev) for cloud sandbox execution. Without it, execution fails closed.
 
 ### 1. Clone
 
@@ -167,7 +176,7 @@ Navigate to [http://127.0.0.1:8000](http://127.0.0.1:8000)
 │   └── index.html          # Frontend dashboard
 └── agents/
     ├── __init__.py
-    ├── graph.py             # LangGraph StateGraph — 5 nodes, 2 conditional edges
+    ├── graph.py             # LangGraph StateGraph — 6 nodes, 3 conditional edges
     ├── guardrails.py        # Input, prompt-injection, and generated-code guardrails
     └── tools.py             # web_search, pdf_search, execute_python_code, FAISS/PG
 ```

@@ -162,6 +162,19 @@ async def process_graph_event(session_id: str, event: dict):
             "message": f"Code generated (attempt {revision}). Running in sandbox...",
         })
 
+    # ---- Security ----
+    elif node_name == "security":
+        decision = node_output.get("security_decision", "BLOCK")
+        reason = node_output.get("security_reason", "No security explanation provided.")
+        session_data[session_id]["security_decision"] = decision
+        session_data[session_id]["security_reason"] = reason
+
+        await websocket.send_json({
+            "type": "chat",
+            "agent": "Security Agent",
+            "message": f"{decision}: {reason}",
+        })
+
     # ---- Executor (NEW) ----
     elif node_name == "executor":
         result = node_output.get("execution_result", "")
