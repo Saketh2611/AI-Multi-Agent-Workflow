@@ -12,7 +12,7 @@ Agents don't follow a straight line — they plan, research the web, read upload
 
 - **🧠 Self-Healing Research Loop** — A quality-check node evaluates research results. If data is insufficient, the system automatically loops back to the Planner for a revised strategy (up to 3 attempts).
 - **⚙️ Self-Debugging Code Loop** — After code is generated, it runs in an isolated sandbox. If execution fails, the error is fed back to the Coder to fix and re-run (up to 3 attempts).
-- **🧪 Sandboxed Code Execution** — Generated Python code runs in an [E2B](https://e2b.dev) cloud sandbox (set `E2B_API_KEY`) with an automatic local subprocess fallback — no untrusted code runs on your machine.
+- **🧪 Sandboxed Code Execution** — Generated Python code runs only in an [E2B](https://e2b.dev) cloud sandbox (set `E2B_API_KEY`). If E2B is unavailable, execution fails closed; the host is never used as a fallback.
 - **🔍 Tool-Equipped Coder** — The Coder agent has access to both `web_search` (to look up fixes and docs) and `execute_python_code` (to test its own output), enabling a write → test → debug inner loop.
 - **📄 Document Intelligence (RAG)** — Upload PDFs directly. Content is chunked, embedded via Google Generative AI, and stored in **FAISS + PostgreSQL**, allowing agents to cite your documents.
 - **🔄 Real-Time Visualization** — A live WebSocket dashboard shows each agent's status, the generated code, sandbox output (with exit codes), and retry counts as they happen.
@@ -90,7 +90,7 @@ User Task
 | Agent Orchestration | LangGraph 1.x (`StateGraph`) |
 | Agent API | LangChain 1.x (`create_agent`) |
 | Web Search | Tavily AI |
-| Code Sandbox | E2B cloud (+ subprocess fallback) |
+| Code Sandbox | E2B cloud (fail closed when unavailable) |
 | Vector DB | FAISS + PostgreSQL |
 | Embeddings | Google Generative AI (`embedding-001`) |
 | Backend | FastAPI + Uvicorn |
@@ -137,8 +137,8 @@ TAVILY_API_KEY=your_tavily_key_here
 # Format: postgresql://USER:PASSWORD@HOST:PORT/DATABASE_NAME
 DATABASE_URL=postgresql://postgres:password@localhost:5432/vector_db
 
-# Optional: E2B cloud sandbox for safer code execution
-# If not set, code runs in a local subprocess with a 30s timeout
+# Required for code execution: E2B cloud sandbox
+# If not set, execution fails closed and never falls back to the host
 E2B_API_KEY=your_e2b_key_here
 ```
 
@@ -168,6 +168,7 @@ Navigate to [http://127.0.0.1:8000](http://127.0.0.1:8000)
 └── agents/
     ├── __init__.py
     ├── graph.py             # LangGraph StateGraph — 5 nodes, 2 conditional edges
+    ├── guardrails.py        # Input, prompt-injection, and generated-code guardrails
     └── tools.py             # web_search, pdf_search, execute_python_code, FAISS/PG
 ```
 

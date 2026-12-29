@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse
 
 from agents.graph import get_app
 from agents.tools import init_faiss, faiss_add, pdf_search
+from agents.guardrails import validate_user_task
 
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from PyPDF2 import PdfReader
@@ -267,10 +268,15 @@ async def websocket_endpoint(websocket: WebSocket):
                 pass
 
             # New task — store and reset run-specific fields
-            session_data[session_id]["task"] = msg
+            safe_task, task_error = validate_user_task(msg)
+            if task_error:
+                await websocket.send_json({"type": "error", "message": task_error})
+                continue
+
+            session_data[session_id]["task"] = safe_task
 
             inputs = {
-                "task": msg,
+                "task": safe_task,
                 "messages": [],
                 # Research loop
                 "revision_number": 0,

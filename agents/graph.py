@@ -1,7 +1,4 @@
 import os
-import sys
-import tempfile
-import subprocess
 import textwrap
 from typing import TypedDict, Annotated, Literal
 
@@ -14,6 +11,11 @@ from langgraph.checkpoint.memory import MemorySaver
 from dotenv import load_dotenv
 
 from agents.tools import web_search, pdf_search
+from agents.guardrails import (
+    validate_generated_code,
+    validate_user_task,
+    wrap_untrusted_task,
+)
 
 load_dotenv()
 
@@ -21,7 +23,7 @@ load_dotenv()
 # ─────────────────────────────────────────────────────────────
 # 1. SANDBOX TOOL
 #    Primary  : E2B cloud sandbox (set E2B_API_KEY in .env)
-#    Fallback : local subprocess with 30 s timeout
+#    Host fallback: disabled; fail closed when E2B is unavailable
 # ─────────────────────────────────────────────────────────────
 
 def _run_with_e2b(code: str) -> tuple[bool, str]:
@@ -40,27 +42,6 @@ def _run_with_e2b(code: str) -> tuple[bool, str]:
         return True, output
 
 
-def _run_with_subprocess(code: str) -> tuple[bool, str]:
-    """Local fallback: runs code in a subprocess with a 30 s hard timeout."""
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
-        f.write(code)
-        tmpfile = f.name
-    try:
-        result = subprocess.run(
-            [sys.executable, tmpfile],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        if result.returncode != 0:
-            return False, f"ERROR:\n{result.stderr.strip()}"
-        return True, result.stdout.strip() or "(no output)"
-    except subprocess.TimeoutExpired:
-        return False, "ERROR: Execution timed out (30 s limit)"
-    finally:
-        os.unlink(tmpfile)
-
-
 @tool
 def execute_python_code(code: str) -> str:
     """
@@ -71,15 +52,17 @@ def execute_python_code(code: str) -> str:
     # Strip accidental markdown fences the LLM might include
     clean = code.strip().removeprefix("```python").removeprefix("```").removesuffix("```").strip()
 
-    if os.getenv("E2B_API_KEY"):
-        try:
-            success, output = _run_with_e2b(clean)
-            prefix = "SUCCESS\n" if success else "FAILED\n"
-            return prefix + output
-        except ImportError:
-            pass  # fall through to subprocess
-
-    success, output = _run_with_subprocess(clean)
+    clean, code_error = validate_generated_code(clean)
+    if code_error:
+        return f"FAILED_SECURITY\n{code_error}"
+    if not os.getenv("E2B_API_KEY"):
+        return "FAILED_SECURITY\nE2B_API_KEY is not configured; host execution is disabled."
+    try:
+        success, output = _run_with_e2b(clean)
+    except ImportError:
+        return "FAILED_SECURITY\nE2B sandbox package is unavailable; host execution is disabled."
+    except Exception as exc:
+        return f"FAILED_SECURITY\nE2B sandbox could not start: {exc}"
     prefix = "SUCCESS\n" if success else "FAILED\n"
     return prefix + output
 
@@ -194,8 +177,11 @@ def _extract_code_block(text) -> str:
 # ─────────────────────────────────────────────────────────────
 
 async def planner_node(state: AgentState):
+    task, task_error = validate_user_task(state["task"])
+    if task_error:
+        raise ValueError(task_error)
     result = await planner_chain.ainvoke({
-        "task": state["task"],
+        "task": wrap_untrusted_task(task),
         "research_info": state.get("research_info", "None yet"),
     })
     return {
@@ -205,10 +191,13 @@ async def planner_node(state: AgentState):
 
 
 async def researcher_node(state: AgentState):
+    task, task_error = validate_user_task(state["task"])
+    if task_error:
+        raise ValueError(task_error)
     result = await researcher_agent.ainvoke({
         "messages": [{
             "role": "user",
-            "content": f"Task: {state['task']}\nPlan: {state['plan']}",
+            "content": f"Task:\n{wrap_untrusted_task(task)}\nPlan: {state['plan']}",
         }]
     })
     
@@ -227,9 +216,12 @@ async def researcher_node(state: AgentState):
 
 
 async def coder_node(state: AgentState):
+    task, task_error = validate_user_task(state["task"])
+    if task_error:
+        raise ValueError(task_error)
     # On retry, inject the previous error so the agent knows what broke
     content = (
-        f"Task: {state['task']}\n\n"
+        f"Task:\n{wrap_untrusted_task(task)}\n\n"
         f"Research:\n{state['research_info']}"
     )
     prev_error = state.get("execution_result", "")
@@ -261,8 +253,11 @@ async def executor_node(state: AgentState):
 
 
 async def reporter_node(state: AgentState):
+    task, task_error = validate_user_task(state["task"])
+    if task_error:
+        raise ValueError(task_error)
     result = await report_chain.ainvoke({
-        "task": state["task"],
+        "task": wrap_untrusted_task(task),
         "plan": state["plan"],
         "research_info": state["research_info"],
         "code": state["code"],
